@@ -1,0 +1,72 @@
+--Use this command to set time, change values to your time that you want to set.--
+SET 2026-01-01 18:50:20
+
+--Paste the code below in to arduino IDE--
+
+#include <Wire.h>
+#include <RTClib.h>
+
+RTC_DS3231 rtc;
+
+void printNow(const DateTime& now) {
+  Serial.print(now.year()); Serial.print("-");
+  if (now.month() < 10) Serial.print("0");
+  Serial.print(now.month()); Serial.print("-");
+  if (now.day() < 10) Serial.print("0");
+  Serial.print(now.day()); Serial.print(" ");
+
+  if (now.hour() < 10) Serial.print("0");
+  Serial.print(now.hour()); Serial.print(":");
+  if (now.minute() < 10) Serial.print("0");
+  Serial.print(now.minute()); Serial.print(":");
+  if (now.second() < 10) Serial.print("0");
+  Serial.println(now.second());
+}
+
+void setup() {
+  Serial.begin(9600);
+  delay(1000);
+
+  if (!rtc.begin()) {
+    Serial.println("ERROR: RTC not found");
+    while (1);
+  }
+
+  Serial.println("DS3231 ready.");
+  Serial.println("To set time, send:");
+  Serial.println("SET YYYY-MM-DD HH:MM:SS");
+  Serial.println("Example:");
+  Serial.println("SET 2026-01-01 18:45:00");
+  Serial.println();
+}
+
+void loop() {
+  // 1) Handle serial commands
+  if (Serial.available()) {
+    String line = Serial.readStringUntil('\n');
+    line.trim();
+
+    if (line.startsWith("SET ")) {
+      String t = line.substring(4);
+      int Y, M, D, h, m, s;
+
+      // Parse: YYYY-MM-DD HH:MM:SS
+      if (sscanf(t.c_str(), "%d-%d-%d %d:%d:%d", &Y, &M, &D, &h, &m, &s) == 6) {
+        rtc.adjust(DateTime(Y, M, D, h, m, s));
+        Serial.print("OK set to: ");
+        printNow(rtc.now());
+      } else {
+        Serial.println("ERR invalid format. Use: SET YYYY-MM-DD HH:MM:SS");
+      }
+    } else {
+      Serial.println("ERR unknown command. Use: SET YYYY-MM-DD HH:MM:SS");
+    }
+  }
+
+  // 2) Print time once per second
+  static unsigned long last = 0;
+  if (millis() - last >= 1000) {
+    last += 1000;
+    printNow(rtc.now());
+  }
+}
